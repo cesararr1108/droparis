@@ -1,0 +1,232 @@
+var link = '../models/pqrsf_seguimiento.php';
+let CTX = null;
+let estadoSel = '';
+
+const esc = (s) => $('<div>').text(s ?? '').html();
+const fmtFecha = (f) => (f || '').substring(0, 16);
+
+const badgeEstado = (e) => {
+  const m = { A: ['danger', 'Abierta'], P: ['warning text-dark', 'En proceso'], F: ['success', 'Finalizada'] }[e] || ['secondary', e];
+  return `<span class="badge bg-${m[0]}">${m[1]}</span>`;
+};
+
+const adjuntoLink = (id, param, label) =>
+  `<a class="btn btn-sm btn-outline-secondary me-1" target="_blank" rel="noopener" href="${link}?op=descargar&id=${id}&${param}"><i class="fa-regular fa-file-pdf me-1"></i>${label}</a>`;
+
+/* ------------------------------------------------------------ listado */
+const consultar = async () => {
+  $('#lista').html('<div class="alert alert-warning"><i class="fa-solid fa-spinner fa-spin-pulse m-1"></i> Cargando información</div>');
+  const r = await enviarPeticion({
+    link, op: 'listar',
+    fecha_ini: $('#fecha_ini').val(), fecha_fin: $('#fecha_fin').val(),
+    area: $('#f-area').val(), tipo: $('#f-tipo').val(), estado: estadoSel,
+    filtro: $.trim($('#f-filtro').val()), asignadas: $('#f-asignadas').is(':checked') ? '1' : '0'
+  });
+  if (!r.ok) {
+    $('#lista').html(`<div class="alert alert-danger">${esc(r.mensaje)}</div>`);
+    return;
+  }
+  // Los contadores reflejan el filtro de estado vigente
+  $('#c-A').text(r.conteo.A); $('#c-P').text(r.conteo.P); $('#c-F').text(r.conteo.F);
+  if (r.data.length == 0) {
+    $('#lista').html('<div class="alert alert-info">No se encontraron solicitudes</div>');
+    return;
+  }
+  let t = `<table class="table table-sm table-striped table-hover"><thead class="table-primary"><tr>
+    <th>Radicado</th><th>Fecha</th><th>Tipo</th><th>Novedad</th><th>Área</th><th>Cliente</th><th>Asunto</th><th>Asignado</th><th>Días</th><th>Estado</th><th></th></tr></thead><tbody>`;
+  r.data.forEach(p => {
+    const vencida = p.estado !== 'F' && parseInt(p.dias) > 8; // alerta visual: mas de 8 dias sin cerrar
+    t += `<tr class="${vencida ? 'fila-vencida' : ''}"><td><b>${esc(p.radicado)}</b></td><td>${fmtFecha(p.fecha_creacion)}</td>
+      <td>${esc(CTX.tipos[p.tipo])}</td><td>${esc(CTX.novedades[p.novedad])}</td><td>${esc(p.area_desc)}</td>
+      <td>${esc(p.nit)}<br><small class="text-primary fw-bold">${esc(p.cliente_nombre)}</small></td><td>${esc(p.asunto)}</td>
+      <td>${esc(p.asignado_nombre || '—')}</td><td>${esc(p.dias)}</td><td>${badgeEstado(p.estado)}</td>
+      <td><button class="btn btn-sm btn-light" onclick="abrirGestion(${p.id})"><i class="fa-solid fa-folder-open"></i></button></td></tr>`;
+  });
+  $('#lista').html(t + '</tbody></table>');
+};
+
+/* ------------------------------------------------------------ gestion */
+const abrirGestion = async (id) => {
+  const r = await enviarPeticion({ link, op: 'detalle', id });
+  if (!r.ok) {
+    Swal.fire('Error', r.mensaje, 'error');
+    return;
+  }
+  const p = r.data;
+  $('#pq_id_detalle').val(p.id);
+  $('#g-titulo').html(`${esc(p.radicado)} ${badgeEstado(p.estado)}`);
+
+  let info = `<div class="row small g-2">
+    <div class="col-6"><b>Tipo:</b> ${esc(CTX.tipos[p.tipo])}</div>
+    <div class="col-6"><b>Novedad:</b> ${esc(CTX.novedades[p.novedad])}</div>
+    <div class="col-6"><b>Área:</b> ${esc(p.area_desc)}</div>
+    <div class="col-6"><b>Oficina:</b> ${esc(p.bodega_desc || '—')}</div>
+    <div class="col-12"><b>Cliente:</b> ${esc(p.nit)} - ${esc(p.cliente_nombre)}</div>
+    <div class="col-6"><b>Teléfono:</b> ${esc(p.telefono)}</div>
+    <div class="col-6"><b>Correo:</b> ${esc(p.email || '—')}</div>
+    <div class="col-12"><b>Vendedor:</b> ${esc(p.vendedor_nombre || '—')}</div>
+    <div class="col-6"><b>Factura:</b> ${p.factura_numero ? esc(p.factura_tipo) + ' ' + esc(p.factura_numero) : '—'}</div>
+    <div class="col-6"><b>Valor factura:</b> ${p.factura_valor ? formatNum(p.factura_valor, '$') : '—'}</div>
+    <div class="col-6"><b>Radicada:</b> ${fmtFecha(p.fecha_creacion)}</div>
+    <div class="col-6"><b>Asignada a:</b> ${esc(p.asignado_nombre || '—')}</div>
+    <div class="col-12"><b>Asunto:</b> ${esc(p.asunto)}</div>
+    <div class="col-12"><b>Mensaje:</b><div class="border rounded p-2 bg-light" style="white-space:pre-wrap">${esc(p.mensaje)}</div></div>
+    <div class="col-12">`;
+  if (p.adjunto_1) info += adjuntoLink(p.id, 'n=1', 'Adjunto I');
+  if (p.adjunto_2) info += adjuntoLink(p.id, 'n=2', 'Adjunto II');
+  info += '</div></div>';
+  $('#g-info').html(info);
+
+  let h = '';
+  r.hilo.forEach(x => {
+    const titulo = { R: 'Respuesta', C: 'Comentario del cliente', E: 'Estado', N: 'Nota interna' }[x.clase] || '';
+    h += `<div class="hilo-item ${esc(x.clase)}"><small><b>${esc(x.autor)}</b> · ${titulo} · ${fmtFecha(x.fecha)}</small>
+          <div class="msg">${esc(x.mensaje)}</div>${x.adjunto == 1 ? adjuntoLink(p.id, 'seg=' + x.id, 'Adjunto') : ''}</div>`;
+  });
+  $('#g-hilo').html(h || '<div class="text-muted small">Sin movimientos</div>');
+
+  const cerrada = p.estado === 'F';
+  $('#g-acciones').toggle(!cerrada || CTX.es_admin);
+  $('#g-asignar-box').toggle(!cerrada && parseInt(p.usuario_asignado_id) !== CTX.usuario_id);
+  $('#g-mensaje, #btn-responder, #g-extra-R, #g-clase-group').toggle(!cerrada);
+  $('#btn-reabrir').toggleClass('d-none', !(cerrada && CTX.es_admin));
+  $('#g-mensaje').val('');
+  $('#g-adjunto').val('');
+  $('#g-finalizar').prop('checked', false);
+  $('#g-clase-R').prop('checked', true).trigger('change');
+  bootstrap.Modal.getOrCreateInstance('#modalGestion').show();
+};
+
+const responder = async () => {
+  const id = $('#pq_id_detalle').val();
+  const clase = $('[name=g-clase]:checked').val();
+  const msg = $.trim($('#g-mensaje').val());
+  const finalizar = clase === 'R' && $('#g-finalizar').is(':checked');
+  if (msg.length < 5) {
+    Swal.fire('Validación', 'Escriba el mensaje (mínimo 5 caracteres)', 'warning');
+    return;
+  }
+  if (finalizar) {
+    const c = await Swal.fire({
+      title: '¿Finalizar la solicitud?', text: 'Se enviará la respuesta al cliente por correo y no podrá responder más.',
+      icon: 'question', showCancelButton: true, confirmButtonText: 'Sí, finalizar', cancelButtonText: 'Cancelar'
+    });
+    if (!c.isConfirmed) return;
+  }
+  const fd = new FormData();
+  fd.append('op', 'responder');
+  fd.append('id', id);
+  fd.append('clase', clase);
+  fd.append('mensaje', msg);
+  fd.append('finalizar', finalizar ? '1' : '0');
+  const f = $('#g-adjunto')[0].files[0];
+  if (clase === 'R' && f) fd.append('adjunto', f);
+
+  $('#btn-responder').prop('disabled', true);
+  try {
+    const r = await $.ajax({ url: link, method: 'POST', data: fd, processData: false, contentType: false, dataType: 'json' });
+    if (r.ok) {
+      if (r.finalizada) {
+        Swal.fire('Finalizada', r.correo_enviado ? 'Se notificó al cliente por correo.' : 'Solicitud finalizada, pero no se pudo enviar el correo (el cliente no tiene correo válido o el envío falló).', r.correo_enviado ? 'success' : 'warning');
+      }
+      await abrirGestion(id);
+      consultar();
+    } else {
+      Swal.fire('Atención', r.mensaje, 'error');
+    }
+  } catch (e) {
+    Swal.fire('Error', (e.responseJSON && e.responseJSON.mensaje) || 'Error interno de la aplicación', 'error');
+  } finally {
+    $('#btn-responder').prop('disabled', false);
+  }
+};
+
+/* ------------------------------------------------------------ config (admin) */
+const cargarConfig = async () => {
+  const r = await enviarPeticion({ link, op: 'areas_config' });
+  if (!r.ok) return;
+  let h = '';
+  r.areas.forEach(a => {
+    const us = r.usuarios.filter(u => u.area === a.codigo);
+    h += `<div class="border rounded p-3 mb-3" data-area="${esc(a.codigo)}">
+      <h6 class="fw-bold">${esc(a.codigo)} - ${esc(a.descripcion)}</h6>
+      <label class="small fw-bold">Correos de notificación (separados por ;)</label>
+      <div class="input-group input-group-sm mb-2">
+        <input type="text" class="form-control cfg-email" value="${esc(a.email_notificacion)}">
+        <button class="btn btn-outline-primary cfg-save-email">Guardar</button>
+      </div>
+      <label class="small fw-bold">Usuarios responsables</label>
+      <div class="mb-2">${us.map(u => `<span class="badge bg-secondary me-1">${esc(u.nombre)} <a href="#" class="text-white ms-1 cfg-del" data-id="${u.id}">&times;</a></span>`).join('') || '<small class="text-muted">Ninguno</small>'}</div>
+      <input type="text" class="form-control form-control-sm cfg-buscar" placeholder="Buscar usuario para agregar...">
+    </div>`;
+  });
+  $('#config-body').html(h);
+  $('.cfg-buscar').autocomplete({
+    minLength: 2, delay: 400, appendTo: '#modalConfig',
+    source: function (req, resp) {
+      $.post(link, { op: 'usuarios_buscar', q: req.term }, d => resp(d.ok ? d.data.map(u => ({ label: u.nombre + ' (' + u.usuario + ')', value: '', id: u.id })) : []), 'json');
+    },
+    select: async function (e, ui) {
+      const area = $(this).closest('[data-area]').data('area');
+      await enviarPeticion({ link, op: 'area_usuario_add', area, usuario_id: ui.item.id });
+      cargarConfig();
+    }
+  });
+};
+
+$(async function () {
+  CTX = await enviarPeticion({ link, op: 'contexto' });
+  if (!CTX.ok) {
+    $('body').html(`<div class="alert alert-warning m-3">${esc(CTX.mensaje || 'No tiene acceso a este módulo')}</div>`);
+    return;
+  }
+  $('#f-area').html('<option value="">Todas</option>' + CTX.areas.map(a => `<option value="${esc(a.codigo)}">${esc(a.codigo)} - ${esc(a.descripcion)}</option>`).join(''));
+  $('#f-tipo').html('<option value="">Todos</option>' + Object.entries(CTX.tipos).map(([k, v]) => `<option value="${esc(k)}">${esc(v)}</option>`).join(''));
+  if (CTX.es_admin) $('#btn-config').removeClass('d-none');
+
+  const hoy = new Date();
+  $('#fecha_ini,#fecha_fin').datepicker({ dateFormat: 'yy-mm-dd' });
+  $('#fecha_fin').datepicker('setDate', hoy);
+  $('#fecha_ini').datepicker('setDate', new Date(hoy.getFullYear(), hoy.getMonth() - 1, hoy.getDate()));
+
+  $('#btn-consultar').on('click', consultar);
+  $('#f-filtro').on('keyup', e => { if (e.which == 13) consultar(); });
+  $('#f-asignadas').on('change', consultar);
+  $('.btn-filtros-estado .btn').on('click', function () {
+    $('.btn-filtros-estado .btn').removeClass('active');
+    $(this).addClass('active');
+    estadoSel = $(this).data('estado');
+    consultar();
+  });
+
+  $('[name=g-clase]').on('change', function () {
+    const esR = $('[name=g-clase]:checked').val() === 'R';
+    $('#g-extra-R').toggle(esR);
+    if (!esR) $('#g-finalizar').prop('checked', false);
+  });
+  $('#btn-responder').on('click', responder);
+  $('#btn-tomar').on('click', async function () {
+    const id = $('#pq_id_detalle').val();
+    const r = await enviarPeticion({ link, op: 'asignar', id });
+    if (r.ok) { await abrirGestion(id); consultar(); } else Swal.fire('Error', r.mensaje, 'error');
+  });
+  $('#btn-reabrir').on('click', async function () {
+    const id = $('#pq_id_detalle').val();
+    const r = await enviarPeticion({ link, op: 'reabrir', id });
+    if (r.ok) { await abrirGestion(id); consultar(); } else Swal.fire('Error', r.mensaje, 'error');
+  });
+
+  $('#btn-config').on('click', () => { cargarConfig(); bootstrap.Modal.getOrCreateInstance('#modalConfig').show(); });
+  $('#config-body').on('click', '.cfg-save-email', async function () {
+    const box = $(this).closest('[data-area]');
+    const r = await enviarPeticion({ link, op: 'area_guardar', area: box.data('area'), email: box.find('.cfg-email').val() });
+    Swal.fire(r.ok ? 'Guardado' : 'Error', r.ok ? '' : r.mensaje, r.ok ? 'success' : 'error');
+  }).on('click', '.cfg-del', async function (e) {
+    e.preventDefault();
+    const area = $(this).closest('[data-area]').data('area');
+    await enviarPeticion({ link, op: 'area_usuario_del', area, usuario_id: $(this).data('id') });
+    cargarConfig();
+  });
+
+  consultar();
+});
