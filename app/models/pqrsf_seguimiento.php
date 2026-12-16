@@ -184,7 +184,7 @@ try {
         $correo = pqrsf_enviar_correo( $p[ 'email' ], 'Su solicitud ' . $p[ 'radicado' ] . ' ha sido finalizada',
           pqrsf_plantilla( 'Solicitud finalizada', 'Su solicitud fue atendida por nuestro equipo. Esta es la respuesta:', pqrsf_datos_correo( $p ), $msg ) );
       }
-      pqrsf_json( array( 'ok' => true, 'finalizada' => $finalizar, 'correo_enviado' => $correo ) );
+      pqrsf_json( array( 'ok' => true, 'finalizada' => $finalizar, 'correo_enviado' => $correo, 'correo_error' => $correo ? '' : pqrsf_correo_error() ) );
       break;
 
     /* Reabrir una finalizada (solo admin) */

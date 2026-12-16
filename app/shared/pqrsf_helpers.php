@@ -245,7 +245,21 @@ function pqrsf_env($clave, $defecto = null) {
   return ($v === null || $v === '') ? $defecto : $v;
 }
 
+/* Motivo del ultimo fallo de envio (para mostrarlo al administrador y dejarlo en un log propio) */
+function pqrsf_correo_error($nuevo = null) {
+  static $e = '';
+  if ($nuevo !== null) {
+    $e = $nuevo;
+    if ($nuevo !== '') {
+      error_log('PQRSF correo: ' . $nuevo);
+      @file_put_contents(pqrsf_dir_uploads() . '/correo.log', date('Y-m-d H:i:s') . ' ' . $nuevo . "\n", FILE_APPEND);
+    }
+  }
+  return $e;
+}
+
 function pqrsf_enviar_correo($destinatarios, $asunto, $html) {
+  pqrsf_correo_error('');
   $lista = array();
   foreach ((array)$destinatarios as $d) {
     foreach (preg_split('/[;,]+/', (string)$d) as $mail) {
@@ -256,6 +270,7 @@ function pqrsf_enviar_correo($destinatarios, $asunto, $html) {
     }
   }
   if (count($lista) == 0) {
+    pqrsf_correo_error('Sin destinatarios válidos para "' . $asunto . '" (revise el correo del cliente o los correos/responsables del área)');
     return false;
   }
   $from = pqrsf_env('SMTP_FROM', 'no-reply@drogueriasparis.com');
@@ -277,6 +292,7 @@ function pqrsf_enviar_correo($destinatarios, $asunto, $html) {
       if ($secure) {
         $m->SMTPSecure = $secure; // tls | ssl
       }
+      $m->Timeout = 15;
       $m->CharSet = 'UTF-8';
       $m->setFrom($from, 'Droguerías París');
       foreach ($lista as $mail) {
@@ -290,10 +306,15 @@ function pqrsf_enviar_correo($destinatarios, $asunto, $html) {
       return true;
     }
 
+    $motivo = !class_exists('PHPMailer\\PHPMailer\\PHPMailer') ? 'PHPMailer no está instalado' : 'SMTP_HOST no está configurado en app/.env';
     $headers = "MIME-Version: 1.0\r\nContent-Type: text/html; charset=UTF-8\r\nFrom: Droguerias Paris <$from>\r\n";
-    return mail(implode(',', $lista), '=?UTF-8?B?' . base64_encode($asunto) . '?=', $html, $headers);
+    $ok = mail(implode(',', $lista), '=?UTF-8?B?' . base64_encode($asunto) . '?=', $html, $headers);
+    if (!$ok) {
+      pqrsf_correo_error($motivo . '; mail() de PHP también falló');
+    }
+    return $ok;
   } catch (Throwable $e) {
-    error_log('PQRSF correo: ' . $e->getMessage());
+    pqrsf_correo_error('Error SMTP: ' . $e->getMessage());
     return false;
   }
 }

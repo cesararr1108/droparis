@@ -131,7 +131,7 @@ const responder = async () => {
     const r = await $.ajax({ url: link, method: 'POST', data: fd, processData: false, contentType: false, dataType: 'json' });
     if (r.ok) {
       if (r.finalizada) {
-        Swal.fire('Finalizada', r.correo_enviado ? 'Se notificó al cliente por correo.' : 'Solicitud finalizada, pero no se pudo enviar el correo (el cliente no tiene correo válido o el envío falló).', r.correo_enviado ? 'success' : 'warning');
+        Swal.fire('Finalizada', r.correo_enviado ? 'Se notificó al cliente por correo.' : 'Solicitud finalizada, pero no se pudo enviar el correo: ' + (r.correo_error || 'error desconocido'), r.correo_enviado ? 'success' : 'warning');
       }
       await abrirGestion(id);
       consultar();

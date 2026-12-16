@@ -244,14 +244,15 @@ $id_tercero_ses = ( int )( $u[ 0 ][ 'id_tercero' ] ?? 0 );
       // Correos: confirmacion al cliente y aviso a los responsables del area
       $p = pqrsf_rows( $conn, "select * from pqrsf where id = ?", array( $id ) )[ 0 ];
       $filas = pqrsf_datos_correo( $p );
-      if ( $email !== '' ) {
-        pqrsf_enviar_correo( $email, "Hemos recibido su solicitud $radicado",
-          pqrsf_plantilla( 'Solicitud recibida', 'Hemos radicado su solicitud. Le daremos respuesta lo antes posible y le avisaremos por este medio cuando finalice.', $filas, $mensaje ) );
-      }
-      pqrsf_enviar_correo( pqrsf_correos_area( $conn, $area ), "Nueva " . $tipos[ $tipo ] . " $radicado",
+      $correos = array();
+      $a_cli = $email !== '' ? pqrsf_enviar_correo( $email, "Hemos recibido su solicitud $radicado",
+        pqrsf_plantilla( 'Solicitud recibida', 'Hemos radicado su solicitud. Le daremos respuesta lo antes posible y le avisaremos por este medio cuando finalice.', $filas, $mensaje ) ) : false;
+      $correos[] = array( 'para' => 'Cliente', 'ok' => $a_cli, 'error' => $email === '' ? 'No hay correo del cliente' : pqrsf_correo_error() );
+      $a_area = pqrsf_enviar_correo( pqrsf_correos_area( $conn, $area ), "Nueva " . $tipos[ $tipo ] . " $radicado",
         pqrsf_plantilla( 'Nueva solicitud para su área', 'Se radicó una nueva solicitud que requiere gestión.', $filas + array( 'Teléfono' => $telefono, 'Vendedor' => $t[ 'vendedor_nombre' ] ), $mensaje ) );
+      $correos[] = array( 'para' => 'Área', 'ok' => $a_area, 'error' => pqrsf_correo_error() );
 
-      pqrsf_json( array( 'ok' => true, 'id' => $id, 'radicado' => $radicado, 'mensaje' => 'Solicitud radicada' ) );
+      pqrsf_json( array( 'ok' => true, 'id' => $id, 'radicado' => $radicado, 'mensaje' => 'Solicitud radicada', 'correos' => $correos ) );
       break;
 
     /* ----------------------------------------------------- historial / resumen */

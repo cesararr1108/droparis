@@ -158,7 +158,9 @@ const enviarSolicitud = async () => {
   try {
     const r = await $.ajax({ url: link, method: 'POST', data: fd, processData: false, contentType: false, dataType: 'json' });
     if (r.ok) {
-      await Swal.fire('Solicitud radicada', `Su número de radicado es <b>${esc(r.radicado)}</b>`, 'success');
+      const fallos = (r.correos || []).filter(c => !c.ok);
+      const aviso = fallos.length ? '<hr><small class="text-danger">No se pudo enviar el correo (' + fallos.map(c => esc(c.para) + ': ' + esc(c.error)).join(' | ') + ')</small>' : '';
+      await Swal.fire({ title: 'Solicitud radicada', icon: fallos.length ? 'warning' : 'success', html: `Su número de radicado es <b>${esc(r.radicado)}</b>${aviso}` });
       nuevoFormulario();
     } else {
       Swal.fire('Atención', r.mensaje, 'error');
