@@ -233,7 +233,7 @@ $id_tercero_ses = ( int )( $u[ 0 ][ 'id_tercero' ] ?? 0 );
         array( $tipo, $novedad, $area, $empresa_id, $bodega_id > 0 ? $bodega_id : null, $t[ 'tercero_id' ], $t[ 'nit' ],
           mb_substr( $t[ 'nombres' ] !== '' ? $t[ 'nombres' ] : $t[ 'razon_comercial' ], 0, 150 ), $t[ 'vendedor_nit' ], $t[ 'vendedor_nombre' ],
           $telefono, $email !== '' ? $email : null, $f ? $f[ 'tipo' ] : null, $f ? $f_num : null, $f ? $f[ 'valor_total' ] : null,
-          $f ? $f[ 'iva' ] : null, $f ? $f[ 'descuento' ] : null, $f ? $f[ 'fecha' ] : null, $asunto, $mensaje, $ad1, $ad2, $usuario_id,
+          $f ? $f[ 'iva' ] : null, $f ? $f[ 'descuento' ] : null, $f ? str_replace( ' ', 'T', $f[ 'fecha' ] ) : null, $asunto, $mensaje, $ad1, $ad2, $usuario_id,
           $_SERVER[ 'REMOTE_ADDR' ] ?? null ) );
       if ( $id <= 0 ) {
         throw new Exception( 'No se pudo registrar' );
