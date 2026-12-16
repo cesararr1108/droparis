@@ -22,11 +22,10 @@ $rol_id = ( int )$_SESSION[ 'Ses_rol_id' ];
 $empresa_id = ( int )$_SESSION[ 'Ses_empresa' ];
 $id_tercero_ses = ( int )( $_SESSION[ 'Ses_id_tercero' ] ?? 0 );
 $es_cliente = ( $rol_id === PQRSF_ROL_CLIENTE );
-if ( $es_cliente ) {
-  // El tercero del cliente es el asociado al usuario en la tabla usuarios (no se confía en el cliente web)
-  $u = pqrsf_rows( $conn, "select id_tercero from usuarios where id = ?", array( $usuario_id ) );
-  $id_tercero_ses = ( int )( $u[ 0 ][ 'id_tercero' ] ?? 0 );
-}
+// Tercero asociado al usuario (usuarios.id_tercero): se carga por defecto y, para el rol 5, es el unico permitido.
+// Se lee de la base de datos, no se confia en lo que envie el navegador.
+$u = pqrsf_rows( $conn, "select id_tercero from usuarios where id = ?", array( $usuario_id ) );
+$id_tercero_ses = ( int )( $u[ 0 ][ 'id_tercero' ] ?? 0 );
 
 /* ---------------- CAPTCHA (necesita la sesion abierta para escribir) ---------------- */
 function pqrsf_captcha_imagen() {
@@ -89,7 +88,7 @@ try {
       $bodegas = pqrsf_rows( $conn, "select bodega, descripcion from $db_dms.dbo.bodegas order by bodega" );
       $areas = pqrsf_rows( $conn, "select codigo, descripcion from pqrsf_areas where activo = 1 order by descripcion" );
       $tercero = null;
-      if ( $es_cliente && $id_tercero_ses > 0 ) {
+      if ( $id_tercero_ses > 0 ) {
         $tercero = pqrsf_tercero( $conn, $db_dms, $id_tercero_ses );
       }
       pqrsf_json( array(

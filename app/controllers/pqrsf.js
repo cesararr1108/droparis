@@ -111,11 +111,8 @@ const nuevoFormulario = () => {
   $('#form-pqrsf')[0].reset();
   precargarContacto();
   limpiarFactura();
-  if (!CTX.es_cliente) {
-    limpiarCliente();
-  } else if (CTX.tercero) {
-    mostrarCliente(CTX.tercero.tercero_id);
-  }
+  limpiarCliente();
+  if (CTX.tercero) mostrarCliente(CTX.tercero.tercero_id);
   $('#bodega_id').val(CTX.bodega_default);
   $('#novedad').trigger('change');
   cargarCaptcha();
@@ -278,7 +275,7 @@ $(async function () {
   if (CTX.es_cliente) {
     // El cliente solo radica a nombre de su propio tercero
     $('#busqueda').prop('readonly', true);
-    if (CTX.tercero) mostrarCliente(CTX.tercero.tercero_id);
+    if (!CTX.tercero) Swal.fire('Cliente', 'Su usuario no tiene un tercero asociado. Comuníquese con el administrador.', 'warning');
   } else {
     $('#busqueda').autocomplete({
       delay: 500,
@@ -341,5 +338,7 @@ $(async function () {
     if (r.ok) verDetalle(id); else Swal.fire('Error', r.mensaje, 'error');
   });
 
+  // Por defecto se carga el tercero asociado al usuario (id_tercero). El rol 5 no puede cambiarlo.
+  if (CTX.tercero) mostrarCliente(CTX.tercero.tercero_id);
   cargarCaptcha();
 });
