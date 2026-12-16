@@ -102,7 +102,8 @@ try {
         'tipos' => pqrsf_tipos(),
         'novedades' => pqrsf_novedades(),
         'estados' => pqrsf_estados(),
-        'tercero' => $tercero
+        'tercero' => $tercero,
+        'contacto' => pqrsf_contacto_usuario( $conn, $db_dms, $usuario_id )
       ) );
       break;
 
@@ -342,6 +343,29 @@ try {
 }
 
 /* ------------------------------------------------------------------ utilidades */
+
+/*
+ * Telefono y correo de quien radica: primero los del usuario logueado (usuarios.telefono / usuarios.email)
+ * y, si faltan, los del tercero asociado en DMS (usuarios.id_tercero).
+ */
+function pqrsf_contacto_usuario( $conn, $db_dms, $usuario_id ) {
+  $u = pqrsf_rows( $conn, "select isnull(telefono,'') as telefono, isnull(email,'') as email, isnull(id_tercero,0) as id_tercero
+                           from usuarios where id = ?", array( $usuario_id ) );
+  $tel = preg_replace( '/\D+/', '', $u[ 0 ][ 'telefono' ] ?? '' );
+  $mail = trim( $u[ 0 ][ 'email' ] ?? '' );
+  if ( ( $tel === '' || $mail === '' ) && ( int )( $u[ 0 ][ 'id_tercero' ] ?? 0 ) > 0 ) {
+    $t = pqrsf_tercero( $conn, $db_dms, ( int )$u[ 0 ][ 'id_tercero' ] );
+    if ( $t ) {
+      if ( $tel === '' ) {
+        $tel = preg_replace( '/\D+/', '', $t[ 'telefono_1' ] !== '' ? $t[ 'telefono_1' ] : $t[ 'telefono_2' ] );
+      }
+      if ( $mail === '' ) {
+        $mail = trim( $t[ 'mail' ] );
+      }
+    }
+  }
+  return array( 'telefono' => $tel, 'email' => $mail );
+}
 
 /* Nombre de la columna de descuento en documentos (varia segun la version de DMS) */
 function pqrsf_col_descuento( $conn, $db_dms ) {

@@ -43,6 +43,7 @@ const mostrarCliente = async (tercero_id) => {
   $('#busqueda').val(t.nit + ' ' + (t.nombres || t.razon_comercial));
   $('#nit').val(t.nit);
   $('#vendedor').val(t.vendedor_nombre || '');
+  // El contacto es el del usuario logueado; solo si no tiene, se usa el del cliente cargado
   if (!$('#email').val()) $('#email').val(t.mail);
   if (!$('#telefono').val()) $('#telefono').val((t.telefono_1 || t.telefono_2 || '').replace(/\D+/g, ''));
 };
@@ -101,8 +102,14 @@ const limpiarCliente = () => {
 };
 
 /* ------------------------------------------------------------ formulario */
+const precargarContacto = () => {
+  $('#telefono').val(CTX.contacto.telefono || '');
+  $('#email').val(CTX.contacto.email || '');
+};
+
 const nuevoFormulario = () => {
   $('#form-pqrsf')[0].reset();
+  precargarContacto();
   limpiarFactura();
   if (!CTX.es_cliente) {
     limpiarCliente();
@@ -256,6 +263,7 @@ $(async function () {
     return;
   }
 
+  precargarContacto();
   $('#organizacion').html(`<option>${esc(CTX.organizacion.nombre)}</option>`);
   $('#bodega_id').html(CTX.bodegas.map(b => `<option value="${esc(b.bodega)}">${esc(b.bodega)} - ${esc(b.descripcion)}</option>`).join(''))
     .val(CTX.bodega_default);
