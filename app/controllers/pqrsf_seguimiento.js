@@ -150,6 +150,89 @@ const responder = async () => {
   }
 };
 
+/* ------------------------------------------------------------ reporte */
+let REP = [];
+
+/* minutos -> "2 d 3 h" / "5 h 10 min" / "12 min" */
+const fmtEspera = (min) => {
+  min = Math.max(0, parseInt(min) || 0);
+  const d = Math.floor(min / 1440), h = Math.floor((min % 1440) / 60), m = min % 60;
+  if (d > 0) return `${d} d ${h} h`;
+  if (h > 0) return `${h} h ${m} min`;
+  return `${m} min`;
+};
+
+const consultarReporte = async () => {
+  $('#r-detalle').html('<div class="alert alert-warning"><i class="fa-solid fa-spinner fa-spin-pulse m-1"></i> Cargando información</div>');
+  const r = await enviarPeticion({
+    link, op: 'reporte', fecha_ini: $('#r-ini').val(), fecha_fin: $('#r-fin').val(),
+    area: $('#r-area').val(), tipo: $('#r-tipo').val(), resp: $('#r-resp').val()
+  });
+  if (!r.ok) {
+    $('#r-detalle').html(`<div class="alert alert-danger">${esc(r.mensaje)}</div>`);
+    return;
+  }
+  REP = r.data;
+  $('#btn-r-excel').prop('disabled', REP.length == 0);
+  if (REP.length == 0) {
+    $('#r-cards,#r-tipos').html('');
+    $('#r-detalle').html('<div class="alert alert-info">No se encontraron solicitudes</div>');
+    return;
+  }
+
+  const prom = (a) => a.length ? fmtEspera(a.reduce((t, x) => t + parseInt(x.minutos_espera), 0) / a.length) : '—';
+  const resp = REP.filter(x => x.respondida == 1), pend = REP.filter(x => x.respondida != 1);
+  const card = (t, n, c) => `<div class="col-6 col-md-3"><div class="border rounded p-2 text-center bg-white"><div class="fs-4 fw-bold text-${c}">${n}</div><div class="g-k">${t}</div></div></div>`;
+  $('#r-cards').html(card('Total', REP.length, 'primary') + card('Respondidas', resp.length, 'success') + card('Pendientes', pend.length, 'danger') +
+    card('Espera promedio pendientes', prom(pend), 'warning') + '');
+
+  // Resumen por tipo
+  let t = `<table class="table table-sm table-bordered align-middle"><thead class="table-light"><tr>
+    <th>Tipo</th><th class="text-center">Total</th><th class="text-center">Respondidas</th><th class="text-center">Pendientes</th>
+    <th>Respuesta promedio</th><th>Espera promedio pendientes</th></tr></thead><tbody>`;
+  Object.entries(CTX.tipos).forEach(([k, nom]) => {
+    const x = REP.filter(y => y.tipo === k);
+    if (!x.length) return;
+    const xr = x.filter(y => y.respondida == 1), xp = x.filter(y => y.respondida != 1);
+    t += `<tr><td><b>${esc(nom)}</b></td><td class="text-center">${x.length}</td><td class="text-center text-success">${xr.length}</td>
+      <td class="text-center text-danger">${xp.length}</td><td>${prom(xr)}</td><td>${prom(xp)}</td></tr>`;
+  });
+  $('#r-tipos').html(t + '</tbody></table>');
+
+  // Detalle
+  let d = `<table class="table table-sm table-striped table-hover align-middle" style="font-size:.82rem"><thead class="table-primary"><tr>
+    <th>Radicado</th><th>Tipo</th><th>Fecha</th><th>Cliente</th><th>Vendedor</th><th>Factura</th><th>Área responsable</th>
+    <th>Tomó el caso</th><th>Estado</th><th>Respuesta</th><th>Tiempo de espera</th></tr></thead><tbody>`;
+  REP.forEach(p => {
+    const pendiente = p.respondida != 1;
+    d += `<tr><td><b>${esc(p.radicado)}</b></td><td>${esc(CTX.tipos[p.tipo])}</td><td>${fmtFecha(p.fecha_creacion)}</td>
+      <td>${esc(p.nit)}<br><small class="text-primary fw-bold">${esc(p.cliente_nombre)}</small></td><td>${esc(p.vendedor_nombre || '—')}</td>
+      <td>${p.factura_numero ? esc(p.factura_tipo) + ' ' + esc(p.factura_numero) : '—'}</td><td>${esc(p.area_desc)}</td>
+      <td>${esc(p.asignado_nombre || 'Sin tomar')}</td><td>${badgeEstado(p.estado)}</td>
+      <td>${pendiente ? '<span class="badge bg-danger">Pendiente</span>' : '<span class="badge bg-success">Respondida</span>'}</td>
+      <td class="${pendiente ? 'text-danger fw-bold' : ''}">${fmtEspera(p.minutos_espera)}${pendiente ? ' <small>(sin respuesta)</small>' : ''}</td></tr>`;
+  });
+  $('#r-detalle').html(d + '</tbody></table>');
+};
+
+/* Excel: CSV con ; y BOM UTF-8 para que Excel (configuracion regional en español) lo abra bien */
+const exportarReporte = () => {
+  const cab = ['Radicado', 'Tipo', 'Novedad', 'Fecha', 'Nit', 'Cliente', 'Vendedor', 'Factura', 'Valor factura', 'Área responsable',
+    'Tomó el caso', 'Estado', 'Respuesta', 'Fecha primera respuesta', 'Fecha cierre', 'Tiempo de espera', 'Minutos de espera'];
+  const cel = (v) => '"' + String(v ?? '').replace(/"/g, '""') + '"';
+  const filas = REP.map(p => [p.radicado, CTX.tipos[p.tipo], CTX.novedades[p.novedad], p.fecha_creacion, p.nit, p.cliente_nombre, p.vendedor_nombre,
+    p.factura_numero ? p.factura_tipo + ' ' + p.factura_numero : '', p.factura_valor ? Math.round(parseFloat(p.factura_valor)) : '', p.area_desc,
+    p.asignado_nombre || 'Sin tomar', { A: 'Abierta', P: 'En proceso', F: 'Finalizada' }[p.estado], p.respondida == 1 ? 'Respondida' : 'Pendiente',
+    p.fecha_primera_resp || '', p.fecha_cierre || '', fmtEspera(p.minutos_espera), p.minutos_espera]);
+  const csv = '﻿' + [cab, ...filas].map(f => f.map(cel).join(';')).join('\r\n');
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
+  a.download = 'reporte_pqrsf_' + new Date().toISOString().substring(0, 10) + '.csv';
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+};
+
 /* ------------------------------------------------------------ config (admin) */
 const cargarConfig = async () => {
   const r = await enviarPeticion({ link, op: 'areas_config' });
@@ -225,6 +308,15 @@ $(async function () {
     const r = await enviarPeticion({ link, op: 'reabrir', id });
     if (r.ok) { await abrirGestion(id); consultar(); } else Swal.fire('Error', r.mensaje, 'error');
   });
+
+  $('#r-area').html($('#f-area').html());
+  $('#r-tipo').html($('#f-tipo').html());
+  $('#r-ini,#r-fin').datepicker({ dateFormat: 'yy-mm-dd', beforeShow: () => setTimeout(() => $('#ui-datepicker-div').css('z-index', 2000), 0) });
+  $('#r-fin').datepicker('setDate', hoy);
+  $('#r-ini').datepicker('setDate', new Date(hoy.getFullYear(), hoy.getMonth() - 1, hoy.getDate()));
+  $('#btn-reporte').on('click', () => { bootstrap.Modal.getOrCreateInstance('#modalReporte').show(); consultarReporte(); });
+  $('#btn-r-consultar').on('click', consultarReporte);
+  $('#btn-r-excel').on('click', exportarReporte);
 
   $('#btn-config').on('click', () => { cargarConfig(); bootstrap.Modal.getOrCreateInstance('#modalConfig').show(); });
   $('#config-body').on('click', '.cfg-save-email', async function () {

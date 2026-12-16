@@ -108,6 +108,44 @@ try {
       pqrsf_json( array( 'ok' => true, 'data' => $rows, 'conteo' => $cont ) );
       break;
 
+    /* -------------------------------------------------------------- reporte */
+    case 'reporte':
+      $ph = implode( ',', array_fill( 0, count( $areas_ok ), '?' ) );
+      $where = array( "p.area in ($ph)" );
+      $params = $areas_ok;
+      if ( !empty( $_POST[ 'area' ] ) ) {
+        $where[] = 'p.area = ?';
+        $params[] = $_POST[ 'area' ];
+      }
+      if ( !empty( $_POST[ 'tipo' ] ) ) {
+        $where[] = 'p.tipo = ?';
+        $params[] = $_POST[ 'tipo' ];
+      }
+      if ( !empty( $_POST[ 'fecha_ini' ] ) && !empty( $_POST[ 'fecha_fin' ] ) ) {
+        $where[] = 'cast(p.fecha_creacion as date) between cast(? as date) and cast(? as date)';
+        $params[] = $_POST[ 'fecha_ini' ];
+        $params[] = $_POST[ 'fecha_fin' ];
+      }
+      // Respondida = ya tiene una primera respuesta al cliente (o fue finalizada). Pendiente = aun sin respuesta.
+      $resp = "case when p.fecha_primera_resp is not null or p.estado = 'F' then 1 else 0 end";
+      if ( ( $_POST[ 'resp' ] ?? '' ) === 'R' ) {
+        $where[] = "$resp = 1";
+      } elseif ( ( $_POST[ 'resp' ] ?? '' ) === 'P' ) {
+        $where[] = "$resp = 0";
+      }
+      $rows = pqrsf_rows( $conn, "select top 3000 p.id, p.radicado, p.tipo, p.novedad, p.fecha_creacion, p.nit, p.cliente_nombre,
+                                    p.vendedor_nombre, p.factura_tipo, p.factura_numero, p.factura_valor,
+                                    p.area, a.descripcion as area_desc, p.estado, p.fecha_primera_resp, p.fecha_cierre,
+                                    isnull(ua.nombres + ' ' + isnull(ua.apellidos,''), ua.usuario) as asignado_nombre,
+                                    $resp as respondida,
+                                    datediff(minute, p.fecha_creacion,
+                                      case when $resp = 1 then isnull(p.fecha_primera_resp, p.fecha_cierre) else getdate() end) as minutos_espera
+                                  from pqrsf p inner join pqrsf_areas a on a.codigo = p.area
+                                  left join usuarios ua on ua.id = p.usuario_asignado_id
+                                  where " . implode( ' and ', $where ) . " order by p.fecha_creacion desc", $params );
+      pqrsf_json( array( 'ok' => true, 'data' => $rows ) );
+      break;
+
     /* -------------------------------------------------------------- detalle */
     case 'detalle':
       $p = $cargar( ( int )( $_POST[ 'id' ] ?? 0 ) );

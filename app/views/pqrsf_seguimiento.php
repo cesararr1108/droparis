@@ -40,7 +40,10 @@
 
   <div class="d-flex justify-content-between align-items-center mb-2">
     <h5 class="m-0"><i class="fa-solid fa-headset text-primary me-1"></i>Seguimiento de PQRSF</h5>
+    <div>
+    <button class="btn btn-sm btn-outline-primary" id="btn-reporte"><i class="fa-solid fa-chart-column me-1"></i>Reporte</button>
     <button class="btn btn-sm btn-outline-secondary d-none" id="btn-config"><i class="fa-solid fa-gear me-1"></i>Responsables por área</button>
+    </div>
   </div>
 
   <div class="pq-card mb-3">
@@ -108,6 +111,36 @@
             </div>
           </div>
         </div>
+      </div>
+      <div class="modal-footer"><button class="btn btn-outline-secondary" data-bs-dismiss="modal">Cerrar</button></div>
+    </div>
+  </div>
+</div>
+
+<!-- Reporte -->
+<div class="modal fade" id="modalReporte" tabindex="-1">
+  <div class="modal-dialog modal-fullscreen">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title"><i class="fa-solid fa-chart-column text-primary me-1"></i>Reporte de PQRSF</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body">
+        <div class="row g-2 align-items-end mb-3">
+          <div class="col-6 col-md-2"><label class="g-k">Desde</label><input type="text" id="r-ini" class="form-control form-control-sm bg-light" readonly></div>
+          <div class="col-6 col-md-2"><label class="g-k">Hasta</label><input type="text" id="r-fin" class="form-control form-control-sm bg-light" readonly></div>
+          <div class="col-6 col-md-2"><label class="g-k">Área</label><select id="r-area" class="form-select form-select-sm"></select></div>
+          <div class="col-6 col-md-2"><label class="g-k">Tipo</label><select id="r-tipo" class="form-select form-select-sm"></select></div>
+          <div class="col-6 col-md-2"><label class="g-k">Respuesta</label>
+            <select id="r-resp" class="form-select form-select-sm"><option value="">Todas</option><option value="R">Respondidas</option><option value="P">Pendientes</option></select></div>
+          <div class="col-6 col-md-2 d-flex gap-1">
+            <button class="btn btn-sm btn-primary flex-fill" id="btn-r-consultar"><i class="fa fa-search me-1"></i>Consultar</button>
+            <button class="btn btn-sm btn-success" id="btn-r-excel" title="Exportar a Excel" disabled><i class="fa-solid fa-file-excel"></i></button>
+          </div>
+        </div>
+        <div class="row g-2 mb-3" id="r-cards"></div>
+        <div class="table-responsive mb-4" id="r-tipos"></div>
+        <div class="table-responsive" id="r-detalle"></div>
       </div>
       <div class="modal-footer"><button class="btn btn-outline-secondary" data-bs-dismiss="modal">Cerrar</button></div>
     </div>
