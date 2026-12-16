@@ -220,6 +220,31 @@ function pqrsf_plantilla($titulo, $intro, $filas = array(), $mensaje = '') {
  * si no, usa mail() de PHP. Nunca lanza excepcion: un fallo de correo no debe
  * tumbar el registro de la PQRSF. Devuelve true/false.
  */
+/* Lee una variable de configuracion: entorno del servidor o, si no esta, el archivo app/.env */
+function pqrsf_env($clave, $defecto = null) {
+  $v = getenv($clave);
+  if ($v === false || $v === '') {
+    $v = $_ENV[$clave] ?? $_SERVER[$clave] ?? null;
+  }
+  if ($v === null || $v === '') {
+    static $env = null;
+    if ($env === null) {
+      $env = array();
+      $f = __DIR__ . '/../.env';
+      if (is_readable($f)) {
+        foreach (file($f, FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES) as $l) {
+          if ($l[0] !== '#' && strpos($l, '=') !== false) {
+            list($k, $val) = explode('=', $l, 2);
+            $env[trim($k)] = trim($val, " \t\"'");
+          }
+        }
+      }
+    }
+    $v = $env[$clave] ?? null;
+  }
+  return ($v === null || $v === '') ? $defecto : $v;
+}
+
 function pqrsf_enviar_correo($destinatarios, $asunto, $html) {
   $lista = array();
   foreach ((array)$destinatarios as $d) {
@@ -233,22 +258,22 @@ function pqrsf_enviar_correo($destinatarios, $asunto, $html) {
   if (count($lista) == 0) {
     return false;
   }
-  $from = getenv('SMTP_FROM') ?: 'no-reply@drogueriasparis.com';
+  $from = pqrsf_env('SMTP_FROM', 'no-reply@drogueriasparis.com');
 
   try {
     $autoload = __DIR__ . '/../vendor/autoload.php';
     if (file_exists($autoload)) {
       require_once $autoload;
     }
-    if (class_exists('PHPMailer\\PHPMailer\\PHPMailer') && getenv('SMTP_HOST')) {
+    if (class_exists('PHPMailer\\PHPMailer\\PHPMailer') && pqrsf_env('SMTP_HOST')) {
       $m = new PHPMailer\PHPMailer\PHPMailer(true);
       $m->isSMTP();
-      $m->Host = getenv('SMTP_HOST');
-      $m->Port = (int)(getenv('SMTP_PORT') ?: 587);
-      $m->SMTPAuth = getenv('SMTP_USER') !== false;
-      $m->Username = getenv('SMTP_USER') ?: '';
-      $m->Password = getenv('SMTP_PASS') ?: '';
-      $secure = getenv('SMTP_SECURE');
+      $m->Host = pqrsf_env('SMTP_HOST');
+      $m->Port = (int)pqrsf_env('SMTP_PORT', 587);
+      $m->SMTPAuth = pqrsf_env('SMTP_USER') !== null;
+      $m->Username = pqrsf_env('SMTP_USER', '');
+      $m->Password = pqrsf_env('SMTP_PASS', '');
+      $secure = pqrsf_env('SMTP_SECURE');
       if ($secure) {
         $m->SMTPSecure = $secure; // tls | ssl
       }
