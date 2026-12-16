@@ -57,28 +57,32 @@ const abrirGestion = async (id) => {
   $('#pq_id_detalle').val(p.id);
   $('#g-titulo').html(`${esc(p.radicado)} ${badgeEstado(p.estado)}`);
 
-  let info = `<div class="row small g-2">
-    <div class="col-6"><b>Tipo:</b> ${esc(CTX.tipos[p.tipo])}</div>
-    <div class="col-6"><b>Novedad:</b> ${esc(CTX.novedades[p.novedad])}</div>
-    <div class="col-6"><b>Área:</b> ${esc(p.area_desc)}</div>
-    <div class="col-6"><b>Oficina:</b> ${esc(p.bodega_desc || '—')}</div>
-    <div class="col-12"><b>Cliente:</b> ${esc(p.nit)} - ${esc(p.cliente_nombre)}</div>
-    <div class="col-6"><b>Teléfono:</b> ${esc(p.telefono)}</div>
-    <div class="col-6"><b>Correo:</b> ${esc(p.email || '—')}</div>
-    <div class="col-12"><b>Vendedor:</b> ${esc(p.vendedor_nombre || '—')}</div>
-    <div class="col-6"><b>Factura:</b> ${p.factura_numero ? esc(p.factura_tipo) + ' ' + esc(p.factura_numero) : '—'}</div>
-    <div class="col-6"><b>Fecha factura:</b> ${p.factura_fecha ? esc(p.factura_fecha.substring(0, 10)) : '—'}</div>
-    <div class="col-4"><b>Total:</b> ${p.factura_valor ? money(p.factura_valor) : '—'}</div>
-    <div class="col-4"><b>IVA:</b> ${p.factura_iva ? money(p.factura_iva) : '—'}</div>
-    <div class="col-4"><b>Descuento:</b> ${p.factura_descuento ? money(p.factura_descuento) : '—'}</div>
-    <div class="col-6"><b>Radicada:</b> ${fmtFecha(p.fecha_creacion)}</div>
-    <div class="col-6"><b>Asignada a:</b> ${esc(p.asignado_nombre || '—')}</div>
-    <div class="col-12"><b>Asunto:</b> ${esc(p.asunto)}</div>
-    <div class="col-12"><b>Mensaje:</b><div class="border rounded p-2 bg-light" style="white-space:pre-wrap">${esc(p.mensaje)}</div></div>
-    <div class="col-12">`;
-  if (p.adjunto_1) info += adjuntoLink(p.id, 'n=1', 'Adjunto I');
-  if (p.adjunto_2) info += adjuntoLink(p.id, 'n=2', 'Adjunto II');
-  info += '</div></div>';
+  const campo = (k, v, col = 'col-6') => `<div class="${col}"><div class="g-k">${k}</div><div class="g-v">${v || '<span class="text-muted">—</span>'}</div></div>`;
+  const seccion = (icono, titulo, cuerpo) => `<div class="g-sec"><div class="g-sec-t"><i class="fa-solid ${icono}"></i>${titulo}</div><div class="row g-2">${cuerpo}</div></div>`;
+  const fac = p.factura_numero;
+
+  let info = seccion('fa-file-lines', 'Solicitud',
+    campo('Tipo', esc(CTX.tipos[p.tipo]), 'col-4') + campo('Novedad', esc(CTX.novedades[p.novedad]), 'col-8') +
+    campo('Área', esc(p.area_desc), 'col-4') + campo('Oficina', esc(p.bodega_desc), 'col-8') +
+    campo('Radicada', fmtFecha(p.fecha_creacion), 'col-4') + campo('Asignada a', esc(p.asignado_nombre), 'col-8'));
+
+  info += seccion('fa-user', 'Cliente',
+    campo('Cliente', esc(p.nit) + ' · ' + esc(p.cliente_nombre), 'col-12') +
+    campo('Teléfono', esc(p.telefono), 'col-4') + campo('Correo', esc(p.email), 'col-8') +
+    campo('Vendedor', esc(p.vendedor_nombre), 'col-12'));
+
+  info += seccion('fa-file-invoice-dollar', 'Factura', fac
+    ? campo('Documento', esc(p.factura_tipo) + ' ' + esc(p.factura_numero), 'col-4') + campo('Fecha', esc((p.factura_fecha || '').substring(0, 10)), 'col-4') +
+      campo('Total', money(p.factura_valor), 'col-4') + campo('IVA', money(p.factura_iva), 'col-4') + campo('Descuento', money(p.factura_descuento), 'col-4')
+    : '<div class="col-12 text-muted small">Sin factura relacionada</div>');
+
+  let adj = '';
+  if (p.adjunto_1) adj += adjuntoLink(p.id, 'n=1', 'Adjunto I');
+  if (p.adjunto_2) adj += adjuntoLink(p.id, 'n=2', 'Adjunto II');
+  info += seccion('fa-envelope-open-text', 'Mensaje del cliente',
+    campo('Asunto', esc(p.asunto), 'col-12') +
+    `<div class="col-12"><div class="g-k">Mensaje</div><div class="g-msg">${esc(p.mensaje)}</div></div>` +
+    (adj ? `<div class="col-12">${adj}</div>` : ''));
   $('#g-info').html(info);
 
   let h = '';

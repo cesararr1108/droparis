@@ -23,6 +23,12 @@
 .hilo-item.R { border-color: #198754; } .hilo-item.C { border-color: #0d6efd; } .hilo-item.E { border-color: #ffc107; } .hilo-item.N { border-color: #6c757d; background: #fff8e1; }
 .hilo-item small { color: #6b7280; } .hilo-item .msg { white-space: pre-wrap; }
 .btn-filtros-estado .btn { font-size: .8rem; }
+.g-sec { border: 1px solid #e3e8f0; border-radius: 8px; padding: 10px 12px; margin-bottom: 10px; background: #fff; }
+.g-sec-t { font-size: .72rem; font-weight: 700; text-transform: uppercase; color: #1f3c6b; margin-bottom: 8px; padding-bottom: 5px; border-bottom: 1px solid #eef1f6; }
+.g-sec-t i { margin-right: 6px; color: #1c4e9d; }
+.g-k { font-size: .68rem; font-weight: 700; text-transform: uppercase; color: #8a94a6; letter-spacing: .02em; }
+.g-v { font-size: .88rem; color: #1f2937; word-break: break-word; }
+.g-msg { font-size: .88rem; white-space: pre-wrap; background: #f8f9fc; border: 1px solid #e3e8f0; border-radius: 6px; padding: 8px 10px; max-height: 160px; overflow-y: auto; }
 .fila-vencida { background: #fff3f3 !important; }
 </style>
 </head>
