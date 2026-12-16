@@ -123,8 +123,8 @@
                     <input type="email" id="email" class="form-control" placeholder="correo@ejemplo.com" maxlength="100">
                   </div>
                   <div class="col-md-6">
-                    <label id="lbl-factura">Número de factura</label>
-                    <input type="text" id="factura_numero" class="form-control" placeholder="Digite el número y salga del campo" inputmode="numeric" maxlength="12" disabled>
+                    <label id="lbl-factura">Factura (tipo y número)</label>
+                    <input type="text" id="factura_numero" class="form-control" placeholder="Ej: FV12345 (prefijo y número juntos)" maxlength="16" style="text-transform:uppercase" disabled>
                     <input type="hidden" id="factura_tipo" value="">
                     <div id="factura-msg" class="small mt-1"></div>
                   </div>

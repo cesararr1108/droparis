@@ -69,14 +69,14 @@ const mostrarFactura = (f) => {
 
 /* Valida en el servidor: existe, es de la bodega seleccionada y del cliente cargado */
 const validarFactura = async () => {
-  const numero = parseInt($('#factura_numero').val());
+  const factura = $.trim($('#factura_numero').val());
   limpiarFactura();
-  if (!numero) return false;
+  if (!factura) return false;
   if (!parseInt($('#tercero_id').val())) {
     $('#factura-msg').text('Primero cargue el cliente').addClass('text-danger');
     return false;
   }
-  const r = await enviarPeticion({ link, op: 'factura', numero, tercero_id: $('#tercero_id').val(), bodega_id: $('#bodega_id').val() });
+  const r = await enviarPeticion({ link, op: 'factura', factura, tercero_id: $('#tercero_id').val(), bodega_id: $('#bodega_id').val() });
   if (!r.ok) {
     $('#factura-msg').text(r.mensaje).addClass('text-danger');
     return false;
@@ -137,6 +137,7 @@ const validar = () => {
 };
 
 const enviarSolicitud = async () => {
+  if ($('#factura_numero').val() && !$('#factura_tipo').val()) await validarFactura();
   const err = validar();
   if (err) {
     Swal.fire('Validación', err, 'warning');
@@ -144,7 +145,8 @@ const enviarSolicitud = async () => {
   }
   const fd = new FormData();
   fd.append('op', 'crear');
-  ['tipo', 'novedad', 'area', 'telefono', 'email', 'asunto', 'mensaje', 'captcha', 'factura_numero', 'factura_tipo', 'bodega_id', 'tercero_id']
+  fd.append('factura', $.trim($('#factura_numero').val()));
+  ['tipo', 'novedad', 'area', 'telefono', 'email', 'asunto', 'mensaje', 'captcha', 'bodega_id', 'tercero_id']
     .forEach(k => fd.append(k, $('#' + k).val() ?? ''));
   ['adjunto_1', 'adjunto_2'].forEach(k => {
     const f = $('#' + k)[0].files[0];
@@ -312,7 +314,7 @@ $(async function () {
     }
   });
 
-  $('#factura_numero').on('input', function () { this.value = this.value.replace(/\D+/g, ''); limpiarFactura(); })
+  $('#factura_numero').on('input', function () { this.value = this.value.toUpperCase().replace(/[^A-Z0-9\- ]+/g, ''); limpiarFactura(); })
     .on('blur', validarFactura)
     .on('keydown', e => { if (e.which == 13) { e.preventDefault(); validarFactura(); } });
   // Si cambia la oficina, la factura debe volver a validarse contra la nueva bodega

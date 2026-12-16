@@ -151,7 +151,11 @@ try {
       if ( !$t ) {
         pqrsf_json( array( 'ok' => false, 'mensaje' => 'Primero cargue el cliente' ) );
       }
-      pqrsf_json( pqrsf_validar_factura( $conn, $db_dms, ( int )( $_POST[ 'numero' ] ?? 0 ), trim( $_POST[ 'tipo' ] ?? '' ), $t[ 'nit' ], ( int )( $_POST[ 'bodega_id' ] ?? 0 ) ) );
+      $pf = pqrsf_parse_factura( $_POST[ 'factura' ] ?? '' );
+      if ( !$pf ) {
+        pqrsf_json( array( 'ok' => false, 'mensaje' => 'Digite el tipo y el número juntos, por ejemplo FV12345' ) );
+      }
+      pqrsf_json( pqrsf_validar_factura( $conn, $db_dms, $pf[ 'numero' ], $pf[ 'tipo' ], $t[ 'nit' ], ( int )( $_POST[ 'bodega_id' ] ?? 0 ) ) );
       break;
 
     /* ------------------------------------------------------------------ crear */
@@ -202,13 +206,18 @@ try {
 
       // Factura opcional: se valida contra DMS (existe, bodega seleccionada y mismo cliente) y los valores salen de DMS
       $f = null;
-      $f_num = ( int )( $_POST[ 'factura_numero' ] ?? 0 );
-      if ( $f_num > 0 ) {
-        $v = pqrsf_validar_factura( $conn, $db_dms, $f_num, trim( $_POST[ 'factura_tipo' ] ?? '' ), $t[ 'nit' ], $bodega_id );
-        if ( !$v[ 'ok' ] || count( $v[ 'data' ] ) != 1 ) {
-          pqrsf_json( array( 'ok' => false, 'mensaje' => $v[ 'ok' ] ? 'Seleccione el tipo de la factura' : $v[ 'mensaje' ] ) );
+      $f_num = 0;
+      if ( trim( $_POST[ 'factura' ] ?? '' ) !== '' ) {
+        $pf = pqrsf_parse_factura( $_POST[ 'factura' ] );
+        if ( !$pf ) {
+          pqrsf_json( array( 'ok' => false, 'mensaje' => 'Digite el tipo y el número de la factura juntos, por ejemplo FV12345' ) );
+        }
+        $v = pqrsf_validar_factura( $conn, $db_dms, $pf[ 'numero' ], $pf[ 'tipo' ], $t[ 'nit' ], $bodega_id );
+        if ( !$v[ 'ok' ] ) {
+          pqrsf_json( array( 'ok' => false, 'mensaje' => $v[ 'mensaje' ] ) );
         }
         $f = $v[ 'data' ][ 0 ];
+        $f_num = ( int )$f[ 'numero' ];
       } elseif ( in_array( $novedad, array( 'FAL', 'SOB', 'AVE', 'VEN', 'ERF', 'ERP', 'DEV', 'DEM' ), true ) ) {
         pqrsf_json( array( 'ok' => false, 'mensaje' => 'Para esta novedad debe digitar la factura' ) );
       }
@@ -377,13 +386,21 @@ function pqrsf_col_descuento( $conn, $db_dms ) {
   return null;
 }
 
+/* Separa "FV12345", "fv-12345" o "FV 12345" en tipo (prefijo) y numero. Devuelve null si no tiene ambos. */
+function pqrsf_parse_factura( $texto ) {
+  if ( preg_match( '/^\s*([A-Za-z]+)[\s\-]*(\d{1,10})\s*$/', ( string )$texto, $m ) ) {
+    return array( 'tipo' => strtoupper( $m[ 1 ] ), 'numero' => ( int )$m[ 2 ] );
+  }
+  return null;
+}
+
 /*
  * Valida una factura digitada: debe existir, ser de la bodega indicada y del cliente (nit) cargado.
  * Devuelve ok + data (facturas que cumplen; mas de una solo si el mismo numero existe con varios tipos).
  */
 function pqrsf_validar_factura( $conn, $db_dms, $numero, $tipo, $nit, $bodega ) {
-  if ( $numero <= 0 ) {
-    return array( 'ok' => false, 'mensaje' => 'Digite el número de la factura' );
+  if ( $numero <= 0 || $tipo === '' ) {
+    return array( 'ok' => false, 'mensaje' => 'Digite el tipo y el número de la factura' );
   }
   $col = pqrsf_col_descuento( $conn, $db_dms );
   $dcto = $col ? "isnull(d.$col,0)" : "cast(0 as decimal(18,2))";
