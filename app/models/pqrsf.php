@@ -90,7 +90,7 @@ try {
       pqrsf_json( array(
         'ok' => true,
         'es_cliente' => $es_cliente,
-        'organizacion' => array( 'id' => $empresa_id, 'nombre' => $_SESSION[ 'Ses_des_empresa' ] ?? ( 'Empresa ' . $empresa_id ) ),
+        'organizacion' => pqrsf_empresa( $conn, $empresa_id ),
         'bodega_default' => ( int )( $_SESSION[ 'Ses_bodega_default' ] ?? 0 ),
         'bodegas' => $bodegas,
         'areas' => $areas,
@@ -346,6 +346,17 @@ try {
 }
 
 /* ------------------------------------------------------------------ utilidades */
+
+/* Datos de la organizacion (tabla empresas de la base de la aplicacion) */
+function pqrsf_empresa( $conn, $id ) {
+  $r = pqrsf_rows( $conn, "select id, nit, nombres, razon_comercial from empresas where id = ?", array( $id ) );
+  if ( count( $r ) == 0 ) {
+    return array( 'id' => $id, 'nit' => '', 'nombres' => '', 'razon_comercial' => '', 'nombre' => 'Empresa ' . $id );
+  }
+  $e = $r[ 0 ];
+  $e[ 'nombre' ] = $e[ 'razon_comercial' ] !== '' && $e[ 'razon_comercial' ] !== null ? $e[ 'razon_comercial' ] : $e[ 'nombres' ];
+  return $e;
+}
 
 /* Datos del cliente desde DMS, incluido el vendedor (terceros.vendedor = nit del vendedor) */
 function pqrsf_tercero( $conn, $db_dms, $id ) {
