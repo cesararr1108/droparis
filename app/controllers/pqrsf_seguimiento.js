@@ -66,7 +66,10 @@ const abrirGestion = async (id) => {
     <div class="col-6"><b>Correo:</b> ${esc(p.email || '—')}</div>
     <div class="col-12"><b>Vendedor:</b> ${esc(p.vendedor_nombre || '—')}</div>
     <div class="col-6"><b>Factura:</b> ${p.factura_numero ? esc(p.factura_tipo) + ' ' + esc(p.factura_numero) : '—'}</div>
-    <div class="col-6"><b>Valor factura:</b> ${p.factura_valor ? formatNum(p.factura_valor, '$') : '—'}</div>
+    <div class="col-6"><b>Fecha factura:</b> ${p.factura_fecha ? esc(p.factura_fecha.substring(0, 10)) : '—'}</div>
+    <div class="col-4"><b>Total:</b> ${p.factura_valor ? formatNum(p.factura_valor, '$') : '—'}</div>
+    <div class="col-4"><b>IVA:</b> ${p.factura_iva ? formatNum(p.factura_iva, '$') : '—'}</div>
+    <div class="col-4"><b>Descuento:</b> ${p.factura_descuento ? formatNum(p.factura_descuento, '$') : '—'}</div>
     <div class="col-6"><b>Radicada:</b> ${fmtFecha(p.fecha_creacion)}</div>
     <div class="col-6"><b>Asignada a:</b> ${esc(p.asignado_nombre || '—')}</div>
     <div class="col-12"><b>Asunto:</b> ${esc(p.asunto)}</div>

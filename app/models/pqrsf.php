@@ -22,6 +22,11 @@ $rol_id = ( int )$_SESSION[ 'Ses_rol_id' ];
 $empresa_id = ( int )$_SESSION[ 'Ses_empresa' ];
 $id_tercero_ses = ( int )( $_SESSION[ 'Ses_id_tercero' ] ?? 0 );
 $es_cliente = ( $rol_id === PQRSF_ROL_CLIENTE );
+if ( $es_cliente ) {
+  // El tercero del cliente es el asociado al usuario en la tabla usuarios (no se confía en el cliente web)
+  $u = pqrsf_rows( $conn, "select id_tercero from usuarios where id = ?", array( $usuario_id ) );
+  $id_tercero_ses = ( int )( $u[ 0 ][ 'id_tercero' ] ?? 0 );
+}
 
 /* ---------------- CAPTCHA (necesita la sesion abierta para escribir) ---------------- */
 function pqrsf_captcha_imagen() {
@@ -139,19 +144,14 @@ try {
       pqrsf_json( array( 'ok' => $t !== null, 'data' => $t, 'mensaje' => $t ? '' : 'Cliente no encontrado' ) );
       break;
 
-    /* ----------------------------------------------- facturas del cliente (DMS) */
-    case 'facturas':
+    /* ------------------------------- validacion de una factura digitada (DMS) */
+    case 'factura':
       $id = $es_cliente ? $id_tercero_ses : ( int )( $_POST[ 'tercero_id' ] ?? 0 );
       $t = pqrsf_tercero( $conn, $db_dms, $id );
       if ( !$t ) {
-        pqrsf_json( array( 'ok' => false, 'mensaje' => 'Cliente no encontrado' ) );
+        pqrsf_json( array( 'ok' => false, 'mensaje' => 'Primero cargue el cliente' ) );
       }
-      $rows = pqrsf_rows( $conn, "select top 60 d.tipo, d.numero, d.fecha_hora as fecha, d.valor_total, d.iva
-                                  from $db_dms.dbo.documentos d
-                                  where d.sw = 1 and d.anulado = 0 and cast(d.nit as varchar(30)) = ?
-                                    and d.fecha_hora >= dateadd(month,-12,getdate())
-                                  order by d.fecha_hora desc", array( $t[ 'nit' ] ) );
-      pqrsf_json( array( 'ok' => true, 'data' => $rows ) );
+      pqrsf_json( pqrsf_validar_factura( $conn, $db_dms, ( int )( $_POST[ 'numero' ] ?? 0 ), trim( $_POST[ 'tipo' ] ?? '' ), $t[ 'nit' ], ( int )( $_POST[ 'bodega_id' ] ?? 0 ) ) );
       break;
 
     /* ------------------------------------------------------------------ crear */
@@ -200,23 +200,17 @@ try {
         $email = $t[ 'mail' ];
       }
 
-      // Factura opcional: se valida contra DMS y que sea del mismo cliente
-      $f_tipo = null;
-      $f_num = null;
-      $f_val = null;
-      if ( !empty( $_POST[ 'factura' ] ) ) {
-        $partes = explode( '|', $_POST[ 'factura' ] );
-        $fx = pqrsf_rows( $conn, "select d.tipo, d.numero, d.valor_total from $db_dms.dbo.documentos d
-                                  where d.sw = 1 and d.anulado = 0 and d.tipo = ? and d.numero = ?
-                                    and cast(d.nit as varchar(30)) = ?", array( $partes[ 0 ] ?? '', ( int )( $partes[ 1 ] ?? 0 ), $t[ 'nit' ] ) );
-        if ( count( $fx ) == 0 ) {
-          pqrsf_json( array( 'ok' => false, 'mensaje' => 'La factura no pertenece al cliente' ) );
+      // Factura opcional: se valida contra DMS (existe, bodega seleccionada y mismo cliente) y los valores salen de DMS
+      $f = null;
+      $f_num = ( int )( $_POST[ 'factura_numero' ] ?? 0 );
+      if ( $f_num > 0 ) {
+        $v = pqrsf_validar_factura( $conn, $db_dms, $f_num, trim( $_POST[ 'factura_tipo' ] ?? '' ), $t[ 'nit' ], $bodega_id );
+        if ( !$v[ 'ok' ] || count( $v[ 'data' ] ) != 1 ) {
+          pqrsf_json( array( 'ok' => false, 'mensaje' => $v[ 'ok' ] ? 'Seleccione el tipo de la factura' : $v[ 'mensaje' ] ) );
         }
-        $f_tipo = $fx[ 0 ][ 'tipo' ];
-        $f_num = ( int )$fx[ 0 ][ 'numero' ];
-        $f_val = ( float )$fx[ 0 ][ 'valor_total' ];
+        $f = $v[ 'data' ][ 0 ];
       } elseif ( in_array( $novedad, array( 'FAL', 'SOB', 'AVE', 'VEN', 'ERF', 'ERP', 'DEV', 'DEM' ), true ) ) {
-        pqrsf_json( array( 'ok' => false, 'mensaje' => 'Para esta novedad debe seleccionar la factura' ) );
+        pqrsf_json( array( 'ok' => false, 'mensaje' => 'Para esta novedad debe digitar la factura' ) );
       }
 
       $ad1 = pqrsf_guardar_adjunto( $_FILES[ 'adjunto_1' ] ?? null );
@@ -224,11 +218,13 @@ try {
 
       $id = pqrsf_insert( $conn, "insert into pqrsf
         (tipo, novedad, area, empresa_id, bodega_id, tercero_id, nit, cliente_nombre, vendedor_nit, vendedor_nombre,
-         telefono, email, factura_tipo, factura_numero, factura_valor, asunto, mensaje, adjunto_1, adjunto_2, usuario_id, ip)
-        values (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+         telefono, email, factura_tipo, factura_numero, factura_valor, factura_iva, factura_descuento, factura_fecha,
+         asunto, mensaje, adjunto_1, adjunto_2, usuario_id, ip)
+        values (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
         array( $tipo, $novedad, $area, $empresa_id, $bodega_id > 0 ? $bodega_id : null, $t[ 'tercero_id' ], $t[ 'nit' ],
           mb_substr( $t[ 'nombres' ] !== '' ? $t[ 'nombres' ] : $t[ 'razon_comercial' ], 0, 150 ), $t[ 'vendedor_nit' ], $t[ 'vendedor_nombre' ],
-          $telefono, $email !== '' ? $email : null, $f_tipo, $f_num, $f_val, $asunto, $mensaje, $ad1, $ad2, $usuario_id,
+          $telefono, $email !== '' ? $email : null, $f ? $f[ 'tipo' ] : null, $f ? $f_num : null, $f ? $f[ 'valor_total' ] : null,
+          $f ? $f[ 'iva' ] : null, $f ? $f[ 'descuento' ] : null, $f ? $f[ 'fecha' ] : null, $asunto, $mensaje, $ad1, $ad2, $usuario_id,
           $_SERVER[ 'REMOTE_ADDR' ] ?? null ) );
       if ( $id <= 0 ) {
         throw new Exception( 'No se pudo registrar' );
@@ -346,6 +342,55 @@ try {
 }
 
 /* ------------------------------------------------------------------ utilidades */
+
+/* Nombre de la columna de descuento en documentos (varia segun la version de DMS) */
+function pqrsf_col_descuento( $conn, $db_dms ) {
+  foreach ( array( 'valor_descuento', 'descuento', 'descuento_pie' ) as $c ) {
+    $r = pqrsf_rows( $conn, "select col_length('$db_dms.dbo.documentos', '$c') as l" );
+    if ( $r[ 0 ][ 'l' ] !== null ) {
+      return $c;
+    }
+  }
+  return null;
+}
+
+/*
+ * Valida una factura digitada: debe existir, ser de la bodega indicada y del cliente (nit) cargado.
+ * Devuelve ok + data (facturas que cumplen; mas de una solo si el mismo numero existe con varios tipos).
+ */
+function pqrsf_validar_factura( $conn, $db_dms, $numero, $tipo, $nit, $bodega ) {
+  if ( $numero <= 0 ) {
+    return array( 'ok' => false, 'mensaje' => 'Digite el número de la factura' );
+  }
+  $col = pqrsf_col_descuento( $conn, $db_dms );
+  $dcto = $col ? "isnull(d.$col,0)" : "cast(0 as decimal(18,2))";
+  $params = array( $numero );
+  $sqlTipo = '';
+  if ( $tipo !== '' ) {
+    $sqlTipo = ' and d.tipo = ?';
+    $params[] = $tipo;
+  }
+  $rows = pqrsf_rows( $conn, "select d.tipo, d.numero, cast(d.nit as varchar(30)) as nit, d.bodega, d.fecha_hora as fecha,
+                                d.valor_total, isnull(d.iva,0) as iva, $dcto as descuento
+                              from $db_dms.dbo.documentos d
+                              where d.sw = 1 and d.anulado = 0 and d.numero = ?$sqlTipo", $params );
+  if ( count( $rows ) == 0 ) {
+    return array( 'ok' => false, 'mensaje' => 'La factura no existe' );
+  }
+  $rows = array_values( array_filter( $rows, function ( $r ) use ( $bodega ) {
+    return ( int )$r[ 'bodega' ] === $bodega;
+  } ) );
+  if ( count( $rows ) == 0 ) {
+    return array( 'ok' => false, 'mensaje' => 'La factura no pertenece a la bodega seleccionada' );
+  }
+  $rows = array_values( array_filter( $rows, function ( $r ) use ( $nit ) {
+    return trim( $r[ 'nit' ] ) === trim( $nit );
+  } ) );
+  if ( count( $rows ) == 0 ) {
+    return array( 'ok' => false, 'mensaje' => 'La factura pertenece a otro cliente' );
+  }
+  return array( 'ok' => true, 'data' => $rows );
+}
 
 /* Datos de la organizacion (tabla empresas de la base de la aplicacion) */
 function pqrsf_empresa( $conn, $id ) {

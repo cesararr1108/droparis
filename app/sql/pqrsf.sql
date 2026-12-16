@@ -52,6 +52,9 @@ CREATE TABLE [dbo].[pqrsf] (
   [factura_tipo]        varchar(5)    COLLATE Modern_Spanish_CI_AS NULL,
   [factura_numero]      int           NULL,
   [factura_valor]       decimal(18,2) NULL,
+  [factura_iva]         decimal(18,2) NULL,
+  [factura_descuento]   decimal(18,2) NULL,
+  [factura_fecha]       datetime      NULL,
   [asunto]              varchar(150)  COLLATE Modern_Spanish_CI_AS NOT NULL,
   [mensaje]             varchar(4000) COLLATE Modern_Spanish_CI_AS NOT NULL,
   [adjunto_1]           varchar(120)  COLLATE Modern_Spanish_CI_AS NULL,
@@ -88,3 +91,7 @@ CREATE TABLE [dbo].[pqrsf_seguimiento] (
 GO
 CREATE NONCLUSTERED INDEX [pqrsf_seg_idx] ON [dbo].[pqrsf_seguimiento] ([pqrsf_id], [fecha])
 GO
+
+/* Si la tabla pqrsf ya estaba creada, ejecute solo esto: */
+-- ALTER TABLE pqrsf ADD factura_iva decimal(18,2) NULL, factura_descuento decimal(18,2) NULL, factura_fecha datetime NULL
+-- GO

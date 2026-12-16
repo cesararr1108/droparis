@@ -79,6 +79,14 @@
                     <label>Vendedor</label>
                     <input type="text" id="vendedor" class="form-control" readonly>
                   </div>
+                  <div class="col-md-6">
+                    <label>Dirección</label>
+                    <input type="text" id="direccion" class="form-control" readonly>
+                  </div>
+                  <div class="col-md-6">
+                    <label>Teléfono(s) del cliente</label>
+                    <input type="text" id="tel_cliente" class="form-control" readonly>
+                  </div>
                   <div class="col-12 text-center">
                     <a id="lnk-politica" class="btn btn-sm btn-outline-primary" href="../resources/politica_devolucion.pdf" target="_blank" rel="noopener">
                       <i class="fa-solid fa-folder-open me-1"></i>Consulte aquí la política de devolución
@@ -115,8 +123,22 @@
                     <input type="email" id="email" class="form-control" placeholder="correo@ejemplo.com" maxlength="100">
                   </div>
                   <div class="col-md-6">
-                    <label id="lbl-factura">Factura relacionada</label>
-                    <select id="factura" class="form-select" disabled><option value="">Seleccione un cliente</option></select>
+                    <label id="lbl-factura">Número de factura</label>
+                    <input type="text" id="factura_numero" class="form-control" placeholder="Digite el número y salga del campo" inputmode="numeric" maxlength="12" disabled>
+                    <input type="hidden" id="factura_tipo" value="">
+                    <div id="factura-msg" class="small mt-1"></div>
+                  </div>
+                  <div class="col-12 d-none" id="factura-detalle">
+                    <div class="border rounded p-2 bg-light small">
+                      <div class="row g-1">
+                        <div class="col-6 col-md-3"><b>Tipo:</b> <span id="fd-tipo"></span></div>
+                        <div class="col-6 col-md-3"><b>Número:</b> <span id="fd-numero"></span></div>
+                        <div class="col-6 col-md-3"><b>Fecha:</b> <span id="fd-fecha"></span></div>
+                        <div class="col-6 col-md-3"><b>Total:</b> <span id="fd-total"></span></div>
+                        <div class="col-6 col-md-3"><b>IVA:</b> <span id="fd-iva"></span></div>
+                        <div class="col-6 col-md-3"><b>Descuento:</b> <span id="fd-dcto"></span></div>
+                      </div>
+                    </div>
                   </div>
                   <div class="col-12">
                     <label class="req">Asunto</label>

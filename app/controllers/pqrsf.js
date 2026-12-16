@@ -35,35 +35,75 @@ const mostrarCliente = async (tercero_id) => {
     return;
   }
   const t = r.data;
+  limpiarFactura();
+  $('#factura_numero').val('').prop('disabled', false);
   $('#tercero_id').val(t.tercero_id);
+  $('#direccion').val(t.direccion);
+  $('#tel_cliente').val([t.telefono_1, t.telefono_2].filter(x => x).join(' / '));
   $('#busqueda').val(t.nit + ' ' + (t.nombres || t.razon_comercial));
   $('#nit').val(t.nit);
   $('#vendedor').val(t.vendedor_nombre || '');
   if (!$('#email').val()) $('#email').val(t.mail);
   if (!$('#telefono').val()) $('#telefono').val((t.telefono_1 || t.telefono_2 || '').replace(/\D+/g, ''));
-  cargarFacturas(t.tercero_id);
 };
 
-const cargarFacturas = async (tercero_id) => {
-  const r = await enviarPeticion({ link, op: 'facturas', tercero_id });
-  let h = '<option value="">Sin factura</option>';
-  if (r.ok) {
-    r.data.forEach(f => {
-      h += `<option value="${esc(f.tipo)}|${esc(f.numero)}">${esc(f.tipo)} ${esc(f.numero)} · ${esc(f.fecha.substring(0, 10))} · ${formatNum(f.valor_total, '$')}</option>`;
-    });
+/* ---------------------------------------------------------- factura */
+const limpiarFactura = (conMensaje = true) => {
+  $('#factura_tipo').val('');
+  $('#factura-detalle').addClass('d-none');
+  if (conMensaje) $('#factura-msg').text('').removeClass('text-danger text-success');
+};
+
+const mostrarFactura = (f) => {
+  $('#factura_tipo').val(f.tipo);
+  $('#fd-tipo').text(f.tipo);
+  $('#fd-numero').text(f.numero);
+  $('#fd-fecha').text((f.fecha || '').substring(0, 10));
+  $('#fd-total').text(formatNum(f.valor_total, '$'));
+  $('#fd-iva').text(formatNum(f.iva, '$'));
+  $('#fd-dcto').text(formatNum(f.descuento, '$'));
+  $('#factura-detalle').removeClass('d-none');
+  $('#factura-msg').text('Factura válida: existe, es de la bodega seleccionada y del cliente.').removeClass('text-danger').addClass('text-success');
+};
+
+/* Valida en el servidor: existe, es de la bodega seleccionada y del cliente cargado */
+const validarFactura = async () => {
+  const numero = parseInt($('#factura_numero').val());
+  limpiarFactura();
+  if (!numero) return false;
+  if (!parseInt($('#tercero_id').val())) {
+    $('#factura-msg').text('Primero cargue el cliente').addClass('text-danger');
+    return false;
   }
-  $('#factura').html(h).prop('disabled', false);
+  const r = await enviarPeticion({ link, op: 'factura', numero, tercero_id: $('#tercero_id').val(), bodega_id: $('#bodega_id').val() });
+  if (!r.ok) {
+    $('#factura-msg').text(r.mensaje).addClass('text-danger');
+    return false;
+  }
+  let f = r.data[0];
+  if (r.data.length > 1) {
+    // El mismo numero existe con varios tipos de documento: se elige uno
+    const opts = {};
+    r.data.forEach(x => opts[x.tipo] = `${x.tipo} ${x.numero} · ${x.fecha.substring(0, 10)} · ${formatNum(x.valor_total, '$')}`);
+    const sel = await Swal.fire({ title: 'Seleccione el documento', input: 'select', inputOptions: opts, showCancelButton: true });
+    if (!sel.isConfirmed) return false;
+    f = r.data.find(x => x.tipo === sel.value);
+  }
+  mostrarFactura(f);
+  return true;
 };
 
 const limpiarCliente = () => {
   $('#tercero_id').val(0);
-  $('#nit,#vendedor').val('');
-  $('#factura').html('<option value="">Seleccione un cliente</option>').prop('disabled', true);
+  $('#nit,#vendedor,#direccion,#tel_cliente').val('');
+  $('#factura_numero').val('').prop('disabled', true);
+  limpiarFactura();
 };
 
 /* ------------------------------------------------------------ formulario */
 const nuevoFormulario = () => {
   $('#form-pqrsf')[0].reset();
+  limpiarFactura();
   if (!CTX.es_cliente) {
     limpiarCliente();
   } else if (CTX.tercero) {
@@ -75,12 +115,13 @@ const nuevoFormulario = () => {
 };
 
 const validar = () => {
+  if ($('#factura_numero').val() && !$('#factura_tipo').val()) return 'La factura digitada no es válida';
   if (!parseInt($('#tercero_id').val())) return 'Seleccione un cliente';
   if (!$('#tipo').val()) return 'Seleccione el tipo';
   if (!$('#area').val()) return 'Seleccione el área';
   if (($('#telefono').val() || '').replace(/\D+/g, '').length < 7) return 'Ingrese un teléfono válido';
   const nov = $('#novedad').val();
-  if (!NOV_SIN_FACTURA.includes(nov) && !$('#factura').val()) return 'Para esta novedad debe seleccionar la factura';
+  if (!NOV_SIN_FACTURA.includes(nov) && !$('#factura_numero').val()) return 'Para esta novedad debe digitar la factura';
   if (!$.trim($('#asunto').val())) return 'Ingrese el asunto';
   if ($.trim($('#mensaje').val()).length < 10) return 'El mensaje debe tener al menos 10 caracteres';
   if (!$.trim($('#captcha').val())) return 'Escriba el código de la imagen';
@@ -99,7 +140,7 @@ const enviarSolicitud = async () => {
   }
   const fd = new FormData();
   fd.append('op', 'crear');
-  ['tipo', 'novedad', 'area', 'telefono', 'email', 'asunto', 'mensaje', 'captcha', 'factura', 'bodega_id', 'tercero_id']
+  ['tipo', 'novedad', 'area', 'telefono', 'email', 'asunto', 'mensaje', 'captcha', 'factura_numero', 'factura_tipo', 'bodega_id', 'tercero_id']
     .forEach(k => fd.append(k, $('#' + k).val() ?? ''));
   ['adjunto_1', 'adjunto_2'].forEach(k => {
     const f = $('#' + k)[0].files[0];
@@ -160,7 +201,7 @@ const verDetalle = async (id) => {
     <div class="col-md-4"><b>Novedad:</b> ${esc(CTX.novedades[p.novedad])}</div>
     <div class="col-md-4"><b>Área:</b> ${esc(p.area_desc)}</div>
     <div class="col-md-4"><b>Fecha:</b> ${fmtFecha(p.fecha_creacion)}</div>
-    <div class="col-md-4"><b>Factura:</b> ${p.factura_numero ? esc(p.factura_tipo) + ' ' + esc(p.factura_numero) : '—'}</div>
+    <div class="col-md-4"><b>Factura:</b> ${p.factura_numero ? esc(p.factura_tipo) + ' ' + esc(p.factura_numero) + ' · ' + esc((p.factura_fecha || '').substring(0, 10)) + ' · Total ' + formatNum(p.factura_valor, '$') : '—'}</div>
     <div class="col-md-4"><b>Teléfono:</b> ${esc(p.telefono)}</div>
     <div class="col-12"><b>Asunto:</b> ${esc(p.asunto)}</div>
     <div class="col-12"><b>Mensaje:</b><div class="border rounded p-2 bg-light" style="white-space:pre-wrap">${esc(p.mensaje)}</div></div>
@@ -265,6 +306,12 @@ $(async function () {
       }
     }
   });
+
+  $('#factura_numero').on('input', function () { this.value = this.value.replace(/\D+/g, ''); limpiarFactura(); })
+    .on('blur', validarFactura)
+    .on('keydown', e => { if (e.which == 13) { e.preventDefault(); validarFactura(); } });
+  // Si cambia la oficina, la factura debe volver a validarse contra la nueva bodega
+  $('#bodega_id').on('change', () => { if ($('#factura_numero').val()) validarFactura(); });
 
   $('#btn-captcha').on('click', cargarCaptcha);
   $('#btn-enviar').on('click', enviarSolicitud);
