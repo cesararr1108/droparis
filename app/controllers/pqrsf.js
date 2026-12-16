@@ -165,8 +165,8 @@ const enviarSolicitud = async () => {
       cargarCaptcha();
     }
   } catch (e) {
-    const m = e.responseJSON && e.responseJSON.mensaje ? e.responseJSON.mensaje : 'Error interno de la aplicación';
-    Swal.fire('Error', m, 'error');
+    const rj = e.responseJSON || {};
+    Swal.fire({ title: 'Error', icon: 'error', html: esc(rj.mensaje || 'Error interno de la aplicación') + (rj.detalle ? `<br><small class="text-danger">${esc(rj.detalle)}</small>` : '') });
     cargarCaptcha();
   } finally {
     $('#btn-enviar').prop('disabled', false);

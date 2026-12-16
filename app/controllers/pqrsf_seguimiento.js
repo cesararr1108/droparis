@@ -139,7 +139,8 @@ const responder = async () => {
       Swal.fire('Atención', r.mensaje, 'error');
     }
   } catch (e) {
-    Swal.fire('Error', (e.responseJSON && e.responseJSON.mensaje) || 'Error interno de la aplicación', 'error');
+    const rj = e.responseJSON || {};
+    Swal.fire({ title: 'Error', icon: 'error', html: esc(rj.mensaje || 'Error interno de la aplicación') + (rj.detalle ? `<br><small class="text-danger">${esc(rj.detalle)}</small>` : '') });
   } finally {
     $('#btn-responder').prop('disabled', false);
   }
