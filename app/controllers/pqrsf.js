@@ -3,6 +3,7 @@ let CTX = null;
 let solicitudBusqueda = null;
 const NOV_SIN_FACTURA = ['NA', 'ATC'];
 
+const money = (v) => formatNum(Math.round(parseFloat(v) || 0), '$');
 const esc = (s) => $('<div>').text(s ?? '').html();
 
 const fmtFecha = (f) => (f || '').substring(0, 16);
@@ -60,9 +61,9 @@ const mostrarFactura = (f) => {
   $('#fd-tipo').text(f.tipo);
   $('#fd-numero').text(f.numero);
   $('#fd-fecha').text((f.fecha || '').substring(0, 10));
-  $('#fd-total').text(formatNum(f.valor_total, '$'));
-  $('#fd-iva').text(formatNum(f.iva, '$'));
-  $('#fd-dcto').text(formatNum(f.descuento, '$'));
+  $('#fd-total').text(money(f.valor_total));
+  $('#fd-iva').text(money(f.iva));
+  $('#fd-dcto').text(money(f.descuento));
   $('#factura-detalle').removeClass('d-none');
   $('#factura-msg').text('Factura válida: existe, es de la bodega seleccionada y del cliente.').removeClass('text-danger').addClass('text-success');
 };
@@ -85,7 +86,7 @@ const validarFactura = async () => {
   if (r.data.length > 1) {
     // El mismo numero existe con varios tipos de documento: se elige uno
     const opts = {};
-    r.data.forEach(x => opts[x.tipo] = `${x.tipo} ${x.numero} · ${x.fecha.substring(0, 10)} · ${formatNum(x.valor_total, '$')}`);
+    r.data.forEach(x => opts[x.tipo] = `${x.tipo} ${x.numero} · ${x.fecha.substring(0, 10)} · ${money(x.valor_total)}`);
     const sel = await Swal.fire({ title: 'Seleccione el documento', input: 'select', inputOptions: opts, showCancelButton: true });
     if (!sel.isConfirmed) return false;
     f = r.data.find(x => x.tipo === sel.value);
@@ -207,7 +208,7 @@ const verDetalle = async (id) => {
     <div class="col-md-4"><b>Novedad:</b> ${esc(CTX.novedades[p.novedad])}</div>
     <div class="col-md-4"><b>Área:</b> ${esc(p.area_desc)}</div>
     <div class="col-md-4"><b>Fecha:</b> ${fmtFecha(p.fecha_creacion)}</div>
-    <div class="col-md-4"><b>Factura:</b> ${p.factura_numero ? esc(p.factura_tipo) + ' ' + esc(p.factura_numero) + ' · ' + esc((p.factura_fecha || '').substring(0, 10)) + ' · Total ' + formatNum(p.factura_valor, '$') : '—'}</div>
+    <div class="col-md-4"><b>Factura:</b> ${p.factura_numero ? esc(p.factura_tipo) + ' ' + esc(p.factura_numero) + ' · ' + esc((p.factura_fecha || '').substring(0, 10)) + ' · Total ' + money(p.factura_valor) : '—'}</div>
     <div class="col-md-4"><b>Teléfono:</b> ${esc(p.telefono)}</div>
     <div class="col-12"><b>Asunto:</b> ${esc(p.asunto)}</div>
     <div class="col-12"><b>Mensaje:</b><div class="border rounded p-2 bg-light" style="white-space:pre-wrap">${esc(p.mensaje)}</div></div>

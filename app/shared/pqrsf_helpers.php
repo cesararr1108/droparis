@@ -128,7 +128,16 @@ function pqrsf_guardar_adjunto($file) {
     return null;
   }
   if ($file['error'] !== UPLOAD_ERR_OK) {
-    throw new Exception('No fue posible cargar el archivo adjunto');
+    $causas = array(
+      UPLOAD_ERR_INI_SIZE => 'El archivo supera el límite del servidor (upload_max_filesize = ' . ini_get('upload_max_filesize') . ')',
+      UPLOAD_ERR_FORM_SIZE => 'El archivo supera el tamaño permitido',
+      UPLOAD_ERR_PARTIAL => 'El archivo se cargó de forma incompleta, intente de nuevo',
+      UPLOAD_ERR_NO_TMP_DIR => 'El servidor no tiene carpeta temporal para subir archivos (upload_tmp_dir)',
+      UPLOAD_ERR_CANT_WRITE => 'El servidor no pudo escribir el archivo en disco',
+      UPLOAD_ERR_EXTENSION => 'Una extensión de PHP bloqueó la carga del archivo'
+    );
+    error_log('PQRSF adjunto, código de error de carga: ' . $file['error']);
+    throw new Exception($causas[$file['error']] ?? 'No fue posible cargar el archivo adjunto');
   }
   if ($file['size'] > PQRSF_MAX_BYTES) {
     throw new Exception('Cada adjunto debe pesar máximo 5 MB');
