@@ -256,9 +256,10 @@ const cargarResumen = async () => {
 
 /* ------------------------------------------------------------ init */
 $(async function () {
-  CTX = await enviarPeticion({ link, op: 'contexto' });
+  CTX = await $.ajax({ url: link, method: 'POST', data: { op: 'contexto' }, dataType: 'json' })
+    .catch(e => e.responseJSON || { ok: false, mensaje: 'Error de comunicación con el servidor (' + e.status + ')' });
   if (!CTX.ok) {
-    $('body').html(`<div class="alert alert-warning m-3">${esc(CTX.mensaje || 'No fue posible cargar el módulo')}</div>`);
+    $('body').html(`<div class="alert alert-warning m-3">${esc(CTX.mensaje || 'No fue posible cargar el módulo')}${CTX.detalle ? '<br><small class="text-danger">' + esc(CTX.detalle) + '</small>' : ''}</div>`);
     return;
   }
 

@@ -24,8 +24,6 @@ $id_tercero_ses = ( int )( $_SESSION[ 'Ses_id_tercero' ] ?? 0 );
 $es_cliente = ( $rol_id === PQRSF_ROL_CLIENTE );
 // Tercero asociado al usuario (usuarios.id_tercero): se carga por defecto y, para el rol 5, es el unico permitido.
 // Se lee de la base de datos, no se confia en lo que envie el navegador.
-$u = pqrsf_rows( $conn, "select id_tercero from usuarios where id = ?", array( $usuario_id ) );
-$id_tercero_ses = ( int )( $u[ 0 ][ 'id_tercero' ] ?? 0 );
 
 /* ---------------- CAPTCHA (necesita la sesion abierta para escribir) ---------------- */
 function pqrsf_captcha_imagen() {
@@ -81,6 +79,8 @@ function pqrsf_puede_ver( $conn, $p ) {
 }
 
 try {
+$u = pqrsf_rows( $conn, "select id_tercero from usuarios where id = ?", array( $usuario_id ) );
+$id_tercero_ses = ( int )( $u[ 0 ][ 'id_tercero' ] ?? 0 );
   switch ( $op ) {
 
     /* ------------------------------------------------------------ catalogos */
@@ -343,11 +343,15 @@ try {
     default:
       pqrsf_json( array( 'ok' => false, 'mensaje' => 'Operación no válida' ), 400 );
   }
-} catch ( Exception $e ) {
-  error_log( 'PQRSF: ' . $e->getMessage() );
-  // Los mensajes de validacion (adjuntos) son seguros; los errores SQL no se exponen
-  $msg = ( $e instanceof PqrsfDbException ) ? 'Error interno de la aplicación' : $e->getMessage();
-  pqrsf_json( array( 'ok' => false, 'mensaje' => $msg ), 500 );
+} catch ( Throwable $e ) {
+  error_log( 'PQRSF: ' . $e->getMessage() . ' @ ' . $e->getFile() . ':' . $e->getLine() );
+  // Las excepciones propias (validaciones) son seguras; SQL/errores de PHP solo se detallan al administrador
+  $seguro = !( $e instanceof PqrsfDbException ) && ( $e instanceof Exception );
+  $out = array( 'ok' => false, 'mensaje' => $seguro ? $e->getMessage() : 'Error interno de la aplicación' );
+  if ( !$seguro && $rol_id === PQRSF_ROL_ADMIN ) {
+    $out[ 'detalle' ] = $e->getMessage() . ' @ ' . basename( $e->getFile() ) . ':' . $e->getLine();
+  }
+  pqrsf_json( $out, 500 );
 }
 
 /* ------------------------------------------------------------------ utilidades */

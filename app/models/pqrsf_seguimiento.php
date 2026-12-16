@@ -288,8 +288,13 @@ try {
     default:
       pqrsf_json( array( 'ok' => false, 'mensaje' => 'Operación no válida' ), 400 );
   }
-} catch ( Exception $e ) {
-  error_log( 'PQRSF seguimiento: ' . $e->getMessage() );
-  $msg = ( $e instanceof PqrsfDbException ) ? 'Error interno de la aplicación' : $e->getMessage();
-  pqrsf_json( array( 'ok' => false, 'mensaje' => $msg ), 500 );
+} catch ( Throwable $e ) {
+  error_log( 'PQRSF seguimiento: ' . $e->getMessage() . ' @ ' . $e->getFile() . ':' . $e->getLine() );
+  // Las excepciones propias (validaciones) son seguras; SQL/errores de PHP solo se detallan al administrador
+  $seguro = !( $e instanceof PqrsfDbException ) && ( $e instanceof Exception );
+  $out = array( 'ok' => false, 'mensaje' => $seguro ? $e->getMessage() : 'Error interno de la aplicación' );
+  if ( !$seguro && $rol_id === PQRSF_ROL_ADMIN ) {
+    $out[ 'detalle' ] = $e->getMessage() . ' @ ' . basename( $e->getFile() ) . ':' . $e->getLine();
+  }
+  pqrsf_json( $out, 500 );
 }
